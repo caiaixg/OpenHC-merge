@@ -23,7 +23,7 @@ jobs:
           code=$?
           echo "构建退出码: $code"
           if [ "$code" -ne 0 ]; then
-            msg=$(grep -E "Error:|error:|\.kt:[0-9]+|Lint found|FAILURE:|What went wrong" build-diagnostic.log | tail -n 60 | tr '\n' ' ' | cut -c1-3500)
-            echo "::error title=构建失败原因::${msg}"
+            msg=$(find . -name lint-results.txt -type f -print -exec grep -E "Error: [^[]+ \[[A-Za-z]+\]" {} \; 2>/dev/null | tr '\n' ' ' | cut -c1-6000)
+            echo "::error title=Lint错误明细::${msg}"
           fi
           exit $code
