@@ -1,0 +1,7 @@
+<lint>
+    <!-- btprobe 是开发调试工具，不进车机安装包；探针本身按系统版本分流，
+         getSystemService(Class) 只在支持它的版本上走，老版本由调用方兜底。 -->
+    <issue id="NewApi" severity="warning">
+        <ignore path="src/main/kotlin/io/github/gcbond/openhc/btprobe/BtProbe.kt" />
+    </issue>
+</lint>
