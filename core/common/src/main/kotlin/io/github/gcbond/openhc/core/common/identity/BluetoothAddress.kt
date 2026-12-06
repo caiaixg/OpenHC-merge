@@ -54,6 +54,17 @@ object BluetoothAddress {
         return sb.toString()
     }
 
+    /**
+     * 是不是组播地址（第一个字节的最低位 I/G 为 1）。
+     *
+     * 真实蓝牙芯片的公开地址一定是单播（最低位 0）。掌讯等定制车机常在厂商属性里存一个最低位为 1 的
+     * 随机值（如 `83:17:...`），看着像合法 MAC，其实手机按它永远连不上车机。二维码生成前要用它挡住这种错值。
+     */
+    fun isMulticast(text: String): Boolean {
+        val bytes = parse(text)
+        return bytes[0].toInt() and 0x01 != 0
+    }
+
     private const val FORMAT_ERROR = "蓝牙地址格式应为 AA:BB:CC:DD:EE:FF"
 
     /** 只认 ASCII 的 0-9、a-f、A-F。 */
