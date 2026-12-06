@@ -35,8 +35,15 @@ internal object DeviceInfo {
      * 直接跳过，所以这里返回的一定是能直接用的地址。全都读不到时返回 null，界面上让车主手填。
      */
     fun systemBluetoothAddress(context: Context? = null): String? {
-        // 反射蓝牙服务内部接口拿到的地址是最可靠的（实测某车机只有这条路读到的是「关于本机」里的真地址），
-        // 所以放在最前面；读不到再退回属性、Settings、公开接口。
+        // 安卓 6.0 以下：公开接口 BluetoothAdapter.getAddress() 返回的就是蓝牙芯片的真实地址，
+        // 这是最可靠的来源，必须放最前面。掌讯等定制车机的厂商属性里常存着「看着合法、其实是别的设备」
+        // 的地址（有的还是 WiFi 的 MAC），一旦排在公开接口前面被选中，二维码就带错地址，手机按它连
+        // 车机蓝牙永远连不上，车机只停在「等扫码」、不报任何错。低版本上绝不能让属性抢在真地址前面。
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M) {
+            usable(adapterAddress())?.let { return it }
+        }
+        // 安卓 6.0 起公开接口一律返回占位值（02:00:00:00:00:00，会被 usable 过滤掉），
+        // 这时才退回反射内部接口 → 厂商属性 → Settings → 公开接口（兜底）。
         usable(internalServiceAddress())?.let { return it }
         for (key in BluetoothAddressPolicy.PROPERTY_KEYS) {
             usable(systemProperty(key))?.let { return it }
@@ -90,6 +97,9 @@ internal object DeviceInfo {
     fun bluetoothAddressCandidates(context: Context? = null): List<BluetoothAddressCandidate> {
         val raw = ArrayList<Pair<String, String>>()
         // 与 systemBluetoothAddress 的顺序一致：最可靠的排在最前面。
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.M) {
+            adapterAddress()?.let { raw += it to "蓝牙适配器接口" }
+        }
         internalServiceAddress()?.let { raw += it to "蓝牙服务内部接口" }
         for (key in BluetoothAddressPolicy.PROPERTY_KEYS) {
             systemProperty(key)?.let { raw += it to "属性 $key" }
