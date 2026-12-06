@@ -23,7 +23,9 @@ jobs:
           code=$?
           echo "构建退出码: $code"
           if [ "$code" -ne 0 ]; then
-            msg=$(find . -name lint-results.txt -type f -print -exec grep -E "Error: [^[]+ \[[A-Za-z]+\]" {} \; 2>/dev/null | tr '\n' ' ' | cut -c1-6000)
-            echo "::error title=Lint错误明细::${msg}"
+            reports=$(find . -name 'lint-results.txt' -type f | tr '\n' ' ')
+            echo "lint 报告文件: $reports"
+            msg=$(find . -name 'lint-results.txt' -type f -exec sh -c 'echo ===$1; cat "$1"' _ {} \; 2>/dev/null | tr '\n' ' ' | cut -c1-6000)
+            echo "::error title=Lint报告原文::${msg}"
           fi
           exit $code
