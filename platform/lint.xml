@@ -1,0 +1,11 @@
+<lint>
+    <!-- 这台分支面向安卓 4.1 起（minSdk 16），RFCOMM 监听走的是老系统公开接口；
+         调用处已经接住 SecurityException，新系统的 BLUETOOTH_CONNECT 不适用。 -->
+    <issue id="MissingPermission" severity="warning">
+        <ignore path="src/main/kotlin/io/github/gcbond/openhc/platform/bluetooth/RfcommListeners.kt" />
+    </issue>
+    <!-- 只在安卓 13 起通过反射访问系统热点回调，反射类在老系统上不会被加载。 -->
+    <issue id="NewApi" severity="warning">
+        <ignore path="src/main/kotlin/io/github/gcbond/openhc/platform/wifi/HotspotInfoWatcher.kt" />
+    </issue>
+</lint>
