@@ -2,15 +2,17 @@
 
 **开源的 HiCar 车机端。** 装在安卓车机上，华为手机用数据线或无线投屏到车机屏幕。
 
-[下载安装包](https://github.com/GGBondLab/OpenHC/releases/latest) · [更新记录](CHANGELOG.md) · [报告问题](https://github.com/GGBondLab/OpenHC/issues) · [从源码构建](#构建)
+[从源码构建](#构建) · [0.3.6 发布说明](docs/release-0.3.6.md) · [更新记录](CHANGELOG.md) · [报告问题](https://github.com/caiaixg/OpenHC-merge/issues)
 
 > **只在比亚迪车机上开发和调试。** 作者只有一台比亚迪车机和一部纯血鸿蒙的华为手机，所有功能只在这套组合上测试过。
 > 其他品牌的车机，或非纯血鸿蒙的手机上出的问题，作者没有设备，无法复现和修复；欢迎有能力的朋友自己调试，提交修复。
 
-## 这个分支：0.3.3-android4（安卓 4.1 起）
+## 这个分支：0.3.6-android4（安卓 4.1 起）
 
-主线（main）是上游最新版 + 安卓 6.0 适配（`0.3.3-android6`，minSdk 23）。本分支是**安卓 4.1～7.x 车机的独立线**（minSdk 16），
-已经跟上主线的协议与音频实现（上游 0.3.0 的投屏协商宽容化、`ControlChannelAudio`、UDP 回退、无线垫底缓冲等），
+主线（main）是上游最新版 + 安卓 6.0 适配（minSdk 23）。本分支是**安卓 4.1～7.x 车机的独立线**（minSdk 16），
+当前版本 `0.3.6-android4`（versionCode 321），在车机定制版基线上继续跟进协议与音频实现
+（投屏协商宽容化、`ControlChannelAudio`、UDP 回退、无线垫底缓冲等），
+并新增「自动连接手机」四选一、GM-W（API 22）快速回连闪退修复等（见 [0.3.6 发布说明](docs/release-0.3.6.md)），
 另外多了低版本热点反射（`setWifiApEnabled`）、蓝牙地址多路探测、车机主动回连（含首次配对连接码）、诊断日志导出，
 以及**安卓 4.1～4.3 的接口兼容适配**：4.2（API 17）车机上点「开始连接」原来会直接闪退，根因是两处用了 4.4（API 19）
 才有的 JDK 类/方法——二维码编码用的 `java.nio.charset.StandardCharsets`（zxing 3.5.x 在类初始化时就碰它，已降到 3.4.1），
@@ -29,7 +31,7 @@
 低版本原来写死成 0，正好是那个没有端点的设置，导致 `bulkTransfer` 一直立刻返回 -1）、断链判定太急
 （0.5 秒就判死，现在要次数、持续时长、启动宽限三个条件，判死前还会先抢一次被别的进程占走的 USB 接口）、
 端口 0 让协议线程崩溃、以及 UDP 数据报没交给会话导致连上没有声音。
-详见[更新记录](CHANGELOG.md)。
+详见[更新记录](CHANGELOG.md)和 [0.3.6 发布说明](docs/release-0.3.6.md)。
 
 ## 适用范围
 
@@ -49,12 +51,13 @@
 - 声音：音乐和导航播报分开放；可以在设置里分别指定导航声道和音乐声道（编号同 DiPlay），带试听。
 - 方向盘按键：上一首、下一首、播放 / 暂停。
 - 免码回连：第一次输入车机上显示的连接码，之后不用再输。
-- 自动连接手机：手机蓝牙连上车机、或打开 OpenHC（含开机自动打开）时，车机主动去连用无线连成功过的手机，不用扫码；手机热点关着时手机上不用点。
+- 自动连接手机：可在设置里选「自动 / 车机客户端模式 / BLE 广播 / 关闭」；连成功过的手机上车后不用再扫码。
 - 可选：插线时不再弹授权框、开机自动打开、无线结束后恢复车机 WiFi。
 
 ## 使用
 
-1. 车机安装 OpenHC（[下载](https://github.com/GGBondLab/OpenHC/releases/latest)）。装过自己编译的调试包的，先卸载再装，签名不同不能覆盖。
+1. 车机安装 OpenHC：本分支请按[从源码构建](#构建)自行打包。上游 [GGBondLab/OpenHC 的 Release](https://github.com/GGBondLab/OpenHC/releases/latest) 是另一套构建，
+   签名不同不能覆盖安装；装过自己编译的调试包的，也请先卸载再装。
 2. **有线**：首页点「开始」，手机插车机 USB 口，在手机上点「连接」，第一次输入车机显示的连接码。
 3. **无线**：首页「无线连接」点「开始」，手机扫车机上的二维码。连成功过一次以后，上车手机蓝牙连上车机，OpenHC 就会自己连上手机（设置 → 启动 →「自动连接手机」，默认开）。
 
@@ -76,8 +79,9 @@
 
 **作者只能处理比亚迪车机 + 纯血鸿蒙手机上的问题。** 其他车机、手机的问题可以提出来给大家参考，但作者没有设备，多半没法修。
 
-请在 [Issues](https://github.com/GGBondLab/OpenHC/issues) 里写明：车机型号和安卓版本、手机型号和系统版本、有线还是无线、操作步骤、
+请在 [Issues](https://github.com/caiaixg/OpenHC-merge/issues) 里写明：车机型号和安卓版本、手机型号和系统版本、有线还是无线、操作步骤、
 期望和实际结果、出问题的时间。能接 ADB 的话，附上 `adb logcat -v time | grep OpenHC-` 的输出。
+上游通用问题也可以提到 [GGBondLab/OpenHC 的 Issues](https://github.com/GGBondLab/OpenHC/issues)。
 安全问题和连接参数的说明见 [安全说明](SECURITY.md)。
 
 ## 构建
@@ -91,7 +95,11 @@
 安装包在 `app/build/outputs/apk/debug/`。代码结构见 [架构说明](docs/ARCHITECTURE.md)。
 
 要连得上手机，还需要一份连接参数文件 `openhc-identity.json`（不随源码发布，格式见 [示例](docs/identity.example.json)）：
-把它单独放进一个目录，在 `local.properties` 里写 `openhc.identity.dir=<目录>`（或设环境变量 `OPENHC_IDENTITY_DIR`），构建时会打进安装包。
+把它单独放进一个目录，在 `local.properties` 里写 `openhc.identity.dir=<目录>`（或设环境变量 `OPENHC_IDENTITY_DIR`，环境变量优先），
+构建时会打进安装包；这个目录里只能有这一个文件。
+
+身份文件只影响能否连上手机，不影响编译：不提供时 `check assembleDebug` 照常通过，但装到车机后首页会提示缺少连接参数。
+CI（`.github/workflows/android.yml`）刻意不注入这份文件，只验证代码可编译、可单测；实机使用必须自己准备。
 
 ## 参与
 
