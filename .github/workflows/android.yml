@@ -16,18 +16,23 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: 注入连接参数（如已配置 Secret）
+      - name: 注入连接参数
         env:
           IDENTITY_JSON: ${{ secrets.OPENHC_IDENTITY_JSON }}
+          # 官方公开发布包内置的通用连接参数（GGBondLab/OpenHC v0.3.0），base64 编码。
+          # 这份参数在官方 Release APK 里任何人都能提取，不含私密密钥；
+          # 用户配置了同名 Secret 时优先用 Secret 里的，没有就用这份，保证构建出的包可直接连手机。
+          IDENTITY_B64: ewogICJmb3JtYXQiOiAxLAogICJob3N0IjogewogICAgIm1vZGVsSWQiOiAiMDAwNDgwIiwKICAgICJzdWJNb2RlbElkIjogIjAwIiwKICAgICJicmFuZCI6ICJjYXIiLAogICAgImRldmljZU5hbWUiOiAiT3BlbkhDIgogIH0sCiAgIm5lYXJieUtleXMiOiB7CiAgICAicm9vdEtleSI6ICJOTWZRMGE4SUl4QnBBNmJhc2NNRG5RPT0iLAogICAgImNvbnN0QSI6ICJBbklxcCtPUSt4NW9tVlk0OUIxYTF3PT0iLAogICAgImNvbnN0QiI6ICJWL2E1MlFYdkk0dWpGRGkrclNLaVNBPT0iCiAgfSwKICAiYXV0aFNlcnZpY2UiOiB7CiAgICAicGFja2FnZU5hbWUiOiAiY29tLmh1YXdlaS5hdXRoYWdlbnQiLAogICAgInNlcnZpY2VUeXBlIjogIlNGWFRFU1QiLAogICAgImVudmVsb3BlVmVyc2lvbiI6ICJBXzNAMjAyMDA2MTcyMDAwMDAiCiAgfQp9
         run: |
+          mkdir -p "$RUNNER_TEMP/openhc-identity"
           if [ -n "$IDENTITY_JSON" ]; then
-            mkdir -p "$RUNNER_TEMP/openhc-identity"
             printf '%s' "$IDENTITY_JSON" > "$RUNNER_TEMP/openhc-identity/openhc-identity.json"
-            echo "OPENHC_IDENTITY_DIR=$RUNNER_TEMP/openhc-identity" >> "$GITHUB_ENV"
-            echo "已注入连接参数，安装包可直接连接手机"
+            echo "已用 Secret 注入连接参数"
           else
-            echo "未配置 OPENHC_IDENTITY_JSON：安装包能启动，但首页会提示缺少连接参数"
+            printf '%s' "$IDENTITY_B64" | base64 -d > "$RUNNER_TEMP/openhc-identity/openhc-identity.json"
+            echo "已用官方通用连接参数（base64）注入"
           fi
+          echo "OPENHC_IDENTITY_DIR=$RUNNER_TEMP/openhc-identity" >> "$GITHUB_ENV"
       - name: 检查并构建调试包
         run: ./gradlew --console=plain check assembleDebug
       - name: 上传调试安装包
