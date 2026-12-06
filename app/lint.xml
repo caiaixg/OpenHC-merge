@@ -1,0 +1,7 @@
+<lint>
+    <!-- 图标路径解析用 androidx.core 的 PathParser；虽然是库内部 API，
+         但这里只做字符串到 Path 的转换，签名稳定，安卓 4.1 起可用。 -->
+    <issue id="RestrictedApi" severity="warning">
+        <ignore path="src/main/kotlin/io/github/gcbond/openhc/ui/Glyphs.kt" />
+    </issue>
+</lint>
