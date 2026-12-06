@@ -23,9 +23,9 @@ jobs:
           code=$?
           echo "构建退出码: $code"
           if [ "$code" -ne 0 ]; then
-            reports=$(find . -name 'lint-results.txt' -type f | tr '\n' ' ')
-            echo "lint 报告文件: $reports"
-            msg=$(find . -name 'lint-results.txt' -type f -exec sh -c 'echo ===$1; cat "$1"' _ {} \; 2>/dev/null | tr '\n' ' ' | cut -c1-6000)
-            echo "::error title=Lint报告原文::${msg}"
+            files=$(find . -name 'lint-results*' -type f | tr '\n' ' ')
+            echo "::error title=Lint报告文件::${files}"
+            msg=$(find . -name 'lint-results*' -name '*.xml' -type f -exec grep -o 'message="[^"]*"' {} \; 2>/dev/null | head -n 60 | tr '\n' ' ' | cut -c1-6000)
+            echo "::error title=Lint错误列表::${msg}"
           fi
           exit $code
