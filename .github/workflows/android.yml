@@ -21,12 +21,9 @@ jobs:
           set +e
           ./gradlew --console=plain check assembleDebug --stacktrace > build-diagnostic.log 2>&1
           code=$?
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -1 "$ANDROID_HOME/platforms" 2>/dev/null || true
           echo "构建退出码: $code"
-          tail -n 120 build-diagnostic.log
           if [ "$code" -ne 0 ]; then
-            msg=$(grep -E "FAILURE:|What went wrong|Execution failed|Could not|error:|ERROR:|Undefined reference|Exception|Caused by" build-diagnostic.log | tail -n 40 | tr '\n' ' ' | cut -c1-3500)
+            msg=$(grep -E "Error:|error:|\.kt:[0-9]+|Lint found|FAILURE:|What went wrong" build-diagnostic.log | tail -n 60 | tr '\n' ' ' | cut -c1-3500)
             echo "::error title=构建失败原因::${msg}"
           fi
           exit $code
