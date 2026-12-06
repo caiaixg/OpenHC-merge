@@ -17,13 +17,10 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: 检查并构建调试包
-        run: |
-          set +e
-          ./gradlew --console=plain check assembleDebug > build-diagnostic.log 2>&1
-          code=$?
-          echo "构建退出码: $code"
-          if [ "$code" -ne 0 ]; then
-            msg=$(grep -E "FAILURE:|What went wrong|Execution failed|FAILED|tests? completed|error:|Error:|Caused by|Lint found" build-diagnostic.log | tail -n 50 | tr '\n' ' ' | cut -c1-3500)
-            echo "::error title=剩余构建错误::${msg}"
-          fi
-          exit $code
+        run: ./gradlew --console=plain check assembleDebug
+      - name: 上传调试安装包
+        uses: actions/upload-artifact@v4
+        with:
+          name: openhc-0.3.6-android4-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
