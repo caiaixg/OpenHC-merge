@@ -18,15 +18,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: 检查并构建调试包
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_STEP_SUMMARY"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_STEP_SUMMARY"
-          ls -1 "$ANDROID_HOME/platforms" 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
           set +e
-          ./gradlew --console=plain check assembleDebug --stacktrace 2>&1 | tee build-diagnostic.log
-          code=${PIPESTATUS[0]}
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "构建退出码: $code" >> "$GITHUB_STEP_SUMMARY"
-          echo "```" >> "$GITHUB_STEP_SUMMARY"
-          tail -n 160 build-diagnostic.log >> "$GITHUB_STEP_SUMMARY"
-          echo "```" >> "$GITHUB_STEP_SUMMARY"
+          ./gradlew --console=plain check assembleDebug --stacktrace > build-diagnostic.log 2>&1
+          code=$?
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls -1 "$ANDROID_HOME/platforms" 2>/dev/null || true
+          echo "构建退出码: $code"
+          tail -n 120 build-diagnostic.log
+          if [ "$code" -ne 0 ]; then
+            msg=$(grep -E "FAILURE:|What went wrong|Execution failed|Could not|error:|ERROR:|Undefined reference|Exception|Caused by" build-diagnostic.log | tail -n 40 | tr '\n' ' ' | cut -c1-3500)
+            echo "::error title=构建失败原因::${msg}"
+          fi
           exit $code
