@@ -111,6 +111,9 @@ object BluetoothAddressPolicy {
             return null
         }
         val formatted = BluetoothAddress.format(bytes)
+        // 真实芯片地址一定是单播。组播地址（最低位为 1，如掌讯车机属性里存的 83:17:...）
+        // 看着合法其实是编出来的，写进二维码手机会连不上、车机只停在等扫码、不报任何错，直接挡掉。
+        if (BluetoothAddress.isMulticast(formatted)) return null
         return formatted.takeIf { it !in INVALID }
     }
 
