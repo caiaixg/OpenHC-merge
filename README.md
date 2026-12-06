@@ -99,7 +99,8 @@
 构建时会打进安装包；这个目录里只能有这一个文件。
 
 身份文件只影响能否连上手机，不影响编译：不提供时 `check assembleDebug` 照常通过，但装到车机后首页会提示缺少连接参数。
-CI（`.github/workflows/android.yml`）刻意不注入这份文件，只验证代码可编译、可单测；实机使用必须自己准备。
+CI（`.github/workflows/android.yml`）会检查仓库 Secret `OPENHC_IDENTITY_JSON`（内容就是这份 JSON 的全文）：
+配置了就把参数打进包并上传可直接连接手机的安装包；没配置则只产出可安装、但首页提示缺少连接参数的包，实机使用必须先配置该 Secret。
 
 ## 参与
 
