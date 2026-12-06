@@ -100,49 +100,78 @@ class RfcommServer(
     }
 
     private fun listenAndServe() {
-        // 几种开法轮着试，每轮之间等一会儿，最多 10 轮（见 RfcommListeners：AOSP 自己也是这么试的）。
-        // 用户中途关监听就不再耗下去。
-        val opened = RfcommListeners.openWithServiceRecord(adapter, serviceName, uuid, cancelled = ::isListenerClosed)
-        val listener = opened.socket
-        if (listener == null) {
-            // 一种都不成：先给归因，再把车机蓝牙的现状和「按通道号开监听」的探针明细一起记进日志。
-            // 光有「Error: -1」分不出是权限、多用户还是协议栈不支持。
-            val probe = RfcommListeners.probeFixedChannels(adapter)
-            val reason = RfcommListeners.diagnose(adapter, probe.conclusion, probe.detail)
-            val env = RfcommListeners.environment(adapter)
-            android.util.Log.w(
-                TAG,
-                "开监听失败：试了 ${opened.rounds} 轮都没成（${opened.how}）；探针：${probe.detail}；车机蓝牙：$env",
-            )
-            return failListen("开监听失败：试了 ${opened.rounds} 轮共 3 种开法都没成。$reason")
-        }
-        val keep = synchronized(lock) {
-            if (!listenerClosed) server = listener
-            !listenerClosed
-        }
-        if (!keep) return closeQuietly(listener)
-        val channel = RfcommChannel.read(listener)
-        if (!isListenerClosed()) events.onListening(channel)
+        // 开监听并 accept，accept 失败时重建监听重试。
+        // 掌讯等安卓 4.2/4.4 定制机的 JSR82 蓝牙栈上，listen 开出来的句柄在 SDP 注册后常常立刻失效，
+        // accept() 一调用就抛 IOException: Connection is not created (failed or aborted)，根本等不到手机。
+        // 这种句柄重建一次往往能恢复（AOSP 系统应用自己开监听也是失败重试），所以这里重试若干次，
+        // 而不是一失败就放弃整个会话。
+        var lastError: String? = null
+        for (attempt in 1..ACCEPT_RETRIES) {
+            if (isListenerClosed()) return
+            // 几种开法轮着试，每轮之间等一会儿，最多 10 轮（见 RfcommListeners：AOSP 自己也是这么试的）。
+            val opened = RfcommListeners.openWithServiceRecord(adapter, serviceName, uuid, cancelled = ::isListenerClosed)
+            val listener = opened.socket
+            if (listener == null) {
+                if (attempt == 1) {
+                    // 第一次就开不起来：给归因，附上探针明细和车机蓝牙现状。
+                    val probe = RfcommListeners.probeFixedChannels(adapter)
+                    val reason = RfcommListeners.diagnose(adapter, probe.conclusion, probe.detail)
+                    val env = RfcommListeners.environment(adapter)
+                    android.util.Log.w(
+                        TAG,
+                        "开监听失败：试了 ${opened.rounds} 轮都没成（${opened.how}）；探针：${probe.detail}；车机蓝牙：$env",
+                    )
+                    return failListen("开监听失败：试了 ${opened.rounds} 轮共 3 种开法都没成。$reason")
+                }
+                // 重建时开不起来：记一笔，隔一会儿再试。
+                lastError = "重建监听失败（${opened.how}）"
+                sleepQuietly(ACCEPT_RETRY_INTERVAL_MS)
+                continue
+            }
+            val keep = synchronized(lock) {
+                if (!listenerClosed) server = listener
+                !listenerClosed
+            }
+            if (!keep) return closeQuietly(listener)
+            val channel = RfcommChannel.read(listener)
+            if (!isListenerClosed()) events.onListening(channel)
 
-        val client = try {
-            listener.accept()
-        } catch (e: IOException) {
-            if (!isListenerClosed()) events.onListenFailed("等连接时出错：${describe(e)}")
+            val client = try {
+                listener.accept()
+            } catch (e: IOException) {
+                lastError = describe(e)
+                closeQuietly(listener)
+                synchronized(lock) { if (server === listener) server = null }
+                if (isListenerClosed()) return
+                android.util.Log.w(TAG, "第 $attempt/$ACCEPT_RETRIES 次 accept 失败：$lastError，重建监听重试")
+                if (attempt < ACCEPT_RETRIES) {
+                    sleepQuietly(ACCEPT_RETRY_INTERVAL_MS)
+                    continue
+                }
+                // 重试到头还不行：报上去，并在说明里点明是这台车的蓝牙栈接不了连接。
+                if (!isListenerClosed()) {
+                    events.onListenFailed(
+                        "等连接时出错（重建 $ACCEPT_RETRIES 次监听仍失败）：$lastError。" +
+                            "这台车的蓝牙协议栈不接受连接，无线连不上，请改用数据线连接。",
+                    )
+                }
+                return
+            }
+            val accepted = synchronized(lock) {
+                if (!connectionClosed) socket = client
+                !connectionClosed
+            }
+            if (!accepted) return closeQuietly(client)
+            val address = try {
+                client.remoteDevice?.address
+            } catch (e: RuntimeException) {
+                null
+            } ?: ""
+            daemon("$threadName-write") { writeLoop(client) }
+            if (!isConnectionClosed()) events.onAccepted(address)
+            readLoop(client)
             return
         }
-        val accepted = synchronized(lock) {
-            if (!connectionClosed) socket = client
-            !connectionClosed
-        }
-        if (!accepted) return closeQuietly(client)
-        val address = try {
-            client.remoteDevice?.address
-        } catch (e: RuntimeException) {
-            null
-        } ?: ""
-        daemon("$threadName-write") { writeLoop(client) }
-        if (!isConnectionClosed()) events.onAccepted(address)
-        readLoop(client)
     }
 
     private fun readLoop(client: BluetoothSocket) {
@@ -206,6 +235,12 @@ class RfcommServer(
 
         /** 刚写完就关时多等这么久。 */
         const val LINGER_MS = 200L
+
+        /** accept 失败后重建监听重试的次数（对付 4.x 蓝牙栈句柄立刻失效）。 */
+        const val ACCEPT_RETRIES = 8
+
+        /** 两次重建之间等多久。 */
+        const val ACCEPT_RETRY_INTERVAL_MS = 300L
 
         /** RFCOMM 一帧通常不到 1 KB，读缓冲给足。 */
         const val READ_BUFFER_BYTES = 4096
