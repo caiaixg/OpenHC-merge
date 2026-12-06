@@ -17,4 +17,16 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: 检查并构建调试包
-        run: ./gradlew --console=plain check assembleDebug
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_STEP_SUMMARY"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_STEP_SUMMARY"
+          ls -1 "$ANDROID_HOME/platforms" 2>/dev/null >> "$GITHUB_STEP_SUMMARY" || true
+          set +e
+          ./gradlew --console=plain check assembleDebug --stacktrace 2>&1 | tee build-diagnostic.log
+          code=${PIPESTATUS[0]}
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "构建退出码: $code" >> "$GITHUB_STEP_SUMMARY"
+          echo "```" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 160 build-diagnostic.log >> "$GITHUB_STEP_SUMMARY"
+          echo "```" >> "$GITHUB_STEP_SUMMARY"
+          exit $code
